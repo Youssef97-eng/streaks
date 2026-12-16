@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Streaks</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff6fa;color:#3b1740;font:17px/1.4 system-ui,sans-serif;text-align:center}
+main{max-width:420px;margin:auto;padding:24px 16px}
+#count{width:190px;height:190px;margin:16px auto;border-radius:50%;display:grid;place-items:center;font-size:72px;font-weight:700;background:linear-gradient(90deg,#ff6f91,#ffc94d)}
+input,button{font:inherit;width:100%;padding:12px;margin-top:10px;border-radius:14px;border:2px solid #3b1740}
+button{background:#3b1740;color:#fff;font-weight:600}
+ul{list-style:none;padding:0;text-align:left}
+li{background:#fff;border-radius:14px;padding:10px 14px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+li button{width:auto;margin:0;padding:4px 10px;font-size:14px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Our Streaks</h1>
+<p id="msg" role="status"></p>
+<div id="login">
+<input id="email" type="email" placeholder="Email" autocomplete="username">
+<input id="pass" type="password" placeholder="Password" autocomplete="current-password">
+<button id="in">Sign in</button>
+</div>
+<div id="app" hidden>
+<div id="count">0</div>
+<input id="word" maxlength="80" placeholder="What did you both say?">
+<button id="add">We said it together!</button>
+<ul id="list"></ul>
+<input id="base" type="number" min="0" placeholder="Old count from WhatsApp">
+<button id="saveBase">Save old count</button>
+</div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAFBevY-WyWClZISCPrIHpnQVHNfk3GeX4",
+  authDomain: "sy-streaks.firebaseapp.com",
+  projectId: "sy-streaks",
+  storageBucket: "sy-streaks.firebasestorage.app",
+  messagingSenderId: "811796730278",
+  appId: "1:811796730278:web:9f9db031ca586dd5697f67"
+};
+
+const $=id=>document.getElementById(id);
+const say=t=>$("msg").textContent=t;
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore();
+let items=[],base=0,stops=[];
+const fail=e=>say("Something went wrong: "+e.message);
+function render(){
+  $("count").textContent=base+items.length;
+  $("list").replaceChildren(...items.map(d=>{
+    const li=document.createElement("li"),t=document.createElement("span"),x=document.createElement("button"),s=d.data();
+    t.textContent=(s.word||"(no word)")+" · "+new Date(s.at).toLocaleDateString();
+    x.textContent="Delete";
+    x.onclick=()=>{if(confirm("Delete this streak?"))d.ref.delete().catch(fail)};
+    li.append(t,x);return li}));
+}
+auth.onAuthStateChanged(u=>{
+  $("login").hidden=!!u;$("app").hidden=!u;
+  stops.forEach(f=>f());stops=[];
+  if(!u)return;
+  say("");
+  stops=[
+    db.collection("streaks").orderBy("at","desc").onSnapshot(q=>{items=q.docs;render()},fail),
+    db.doc("meta/base").onSnapshot(s=>{base=s.exists?s.data().count:0;render()},fail)
+  ];
+});
+$("in").onclick=()=>auth.signInWithEmailAndPassword($("email").value.trim(),$("pass").value).catch(fail);
+$("add").onclick=()=>{
+  db.collection("streaks").add({word:$("word").value.trim(),at:Date.now()}).catch(fail);
+  $("word").value="";
+};
+$("saveBase").onclick=()=>{
+  const n=parseInt($("base").value,10);
+  if(n>=0){db.doc("meta/base").set({count:n}).catch(fail);$("base").value=""}
+};
+</script>
+</body>
+</html>
