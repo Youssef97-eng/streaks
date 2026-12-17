@@ -25,7 +25,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .total svg{position:absolute;left:calc(var(--u)*45);top:calc(var(--u)*45);width:calc(var(--u)*82);fill:#8e2f39;transform:rotate(60deg)}
 .total b{font-size:calc(var(--u)*180);line-height:1;padding-left:calc(var(--u)*60)}
 .total span{font-size:calc(var(--u)*46)}
-.day{flex:1;margin:calc(var(--u)*30) 0;border-left:calc(var(--u)*4) dashed #8e3540}
+.day{flex:1;margin:calc(var(--u)*30) 0;background:repeating-linear-gradient(#8e3540 0 calc(var(--u)*18),#0000 0 calc(var(--u)*30)) 0 0/calc(var(--u)*4) 100% no-repeat}
 .day b{font-size:calc(var(--u)*112);line-height:1.1}
 .day span{font-size:calc(var(--u)*46)}
 #next{font-size:calc(var(--u)*44);margin:calc(var(--u)*26) 0 calc(var(--u)*18)}
@@ -137,7 +137,8 @@ const firebaseConfig = {
 };
 
 const $=id=>document.getElementById(id);
-const say=t=>$("msg").textContent=t;
+let msgTimer;
+const say=t=>{$("msg").textContent=t;clearTimeout(msgTimer);msgTimer=setTimeout(()=>$("msg").textContent="",6000)};
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore();
 let items=[],base=0,stops=[],topics={};
@@ -199,7 +200,7 @@ const day=t=>new Date(t).toLocaleDateString("en-GB");
 function notifyOthers(word,message){
   Object.entries(topics).filter(([id])=>id!==me).forEach(([,topic])=>
     fetch("https://ntfy.sh/",{method:"POST",body:JSON.stringify({topic,title:"Our Streaks 🔥",message:message||(word?"New streak: "+word:"New streak!"),click:location.href})})
-      .then(r=>{if(!r.ok)throw new Error("notification not sent ("+r.status+")")}).catch(fail));
+      .then(r=>{if(!r.ok)throw new Error(r.status)}).catch(e=>say("Saved, but the notification was not sent ("+e.message+")")));
 }
 const fail=e=>say("Something went wrong: "+e.message);
 function render(){
