@@ -201,10 +201,12 @@ function notifyOthers(word,message){
   const others=Object.entries(topics).filter(([id])=>id!==me);
   if(!others.length){say("No other phone registered yet (topics: "+Object.keys(topics).length+")");return}
   const text=message||(word?"New streak: "+word:"New streak!");
-  others.forEach(([,topic])=>
-    fetch("https://ntfy.sh/"+topic+"?"+new URLSearchParams({title:"Our Streaks",click:location.href}),{method:"POST",mode:"no-cors",body:text})
-      .then(()=>say("Sent to topic ending ..."+topic.slice(-6)))
-      .catch(e=>say("Saved, but the notification was not sent ("+e.message+")")));
+  // plain GET like opening the link in the browser (an image request avoids CORS/fetch problems in Safari)
+  const sent=others.map(([,topic])=>{
+    new Image().src="https://ntfy.sh/"+topic+"/publish?"+new URLSearchParams({title:"Our Streaks",message:text});
+    return "..."+topic.slice(-6);
+  });
+  say("Sent to "+sent.length+" topic(s): "+sent.join(", "));
 }
 const fail=e=>say("Something went wrong: "+e.message);
 function render(){
