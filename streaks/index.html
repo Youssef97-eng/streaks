@@ -33,6 +33,12 @@ li button{width:auto;margin:0;padding:4px 10px;font-size:14px}
 <ul id="list"></ul>
 <input id="base" type="number" min="0" placeholder="Old count from WhatsApp">
 <button id="saveBase">Save old count</button>
+<button id="notify">Enable notifications 🔔</button>
+<div id="howto" hidden>
+<p>1. Install the <b>ntfy</b> app (App Store / Google Play).<br>2. Tap + in ntfy and subscribe to this topic:</p>
+<input id="topic" readonly>
+<button id="copy">Copy topic</button>
+</div>
 </div>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -52,7 +58,23 @@ const $=id=>document.getElementById(id);
 const say=t=>$("msg").textContent=t;
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore();
-let items=[],base=0,stops=[];
+let items=[],base=0,stops=[],topics={};
+// one private ntfy topic per phone; the list of topics lives in Firestore, not in this public code
+const rand=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("");
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const me=load("device")||rand();store("device",me);
+let myTopic=load("topic");
+const register=()=>db.doc("meta/base").set({topics:{[me]:myTopic}},{merge:true}).catch(fail);
+function showTopic(){
+  $("howto").hidden=!myTopic;$("notify").hidden=!!myTopic;
+  $("topic").value=myTopic||"";
+}
+function notifyOthers(word){
+  Object.entries(topics).filter(([id])=>id!==me).forEach(([,topic])=>
+    fetch("https://ntfy.sh/",{method:"POST",body:JSON.stringify({topic,title:"Our Streaks 🔥",message:word?"New streak: "+word:"New streak!",click:location.href})})
+      .then(r=>{if(!r.ok)throw new Error("notification not sent ("+r.status+")")}).catch(fail));
+}
 const fail=e=>say("Something went wrong: "+e.message);
 function render(){
   $("count").textContent=base+items.length;
@@ -70,18 +92,26 @@ auth.onAuthStateChanged(u=>{
   say("");
   stops=[
     db.collection("streaks").orderBy("at","desc").onSnapshot(q=>{items=q.docs;render()},fail),
-    db.doc("meta/base").onSnapshot(s=>{base=s.exists?s.data().count:0;render()},fail)
+    db.doc("meta/base").onSnapshot(s=>{
+      const d=s.data()||{};base=d.count||0;topics=d.topics||{};render();
+      // put this phone back if an old copy of the app overwrote the document
+      if(myTopic&&!s.metadata.fromCache&&topics[me]!==myTopic)register();
+    },fail)
   ];
 });
 $("in").onclick=()=>auth.signInWithEmailAndPassword($("email").value.trim(),$("pass").value).catch(fail);
 $("add").onclick=()=>{
-  db.collection("streaks").add({word:$("word").value.trim(),at:Date.now()}).catch(fail);
+  const word=$("word").value.trim();
+  db.collection("streaks").add({word,at:Date.now()}).then(()=>notifyOthers(word)).catch(fail);
   $("word").value="";
 };
 $("saveBase").onclick=()=>{
   const n=parseInt($("base").value,10);
-  if(n>=0){db.doc("meta/base").set({count:n}).catch(fail);$("base").value=""}
+  if(n>=0){db.doc("meta/base").set({count:n},{merge:true}).catch(fail);$("base").value=""}
 };
+$("notify").onclick=()=>{myTopic="streaks-"+rand();store("topic",myTopic);showTopic();register()};
+$("copy").onclick=()=>navigator.clipboard.writeText(myTopic).then(()=>say("Copied!")).catch(fail);
+showTopic();
 </script>
 </body>
 </html>
