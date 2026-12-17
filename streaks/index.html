@@ -120,17 +120,29 @@ function celebrate(n){
     e.onanimationend=()=>e.remove();document.body.append(e);
   }
 }
-// plane "bing-bong", generated here so there are no sound files
+// a sparkly "magical love" chime, generated here so there are no sound files
 let audio;
-function sound(){
-  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-  audio=audio||new AC();audio.resume();
+function note(freq,start,length,volume){
+  const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;
+  g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(volume,start+.02);g.gain.exponentialRampToValueAtTime(.001,start+length);
+  o.connect(g).connect(audio.destination);o.start(start);o.stop(start+length);
+}
+function ready(){
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+  audio=audio||new AC();audio.resume();return true;
+}
+// short falling "aww" for delete
+function deleteSound(){
+  if(!ready())return;
   const t=audio.currentTime;
-  [[880,0],[659,.35]].forEach(([freq,at])=>{
-    const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;
-    g.gain.setValueAtTime(0,t+at);g.gain.linearRampToValueAtTime(.3,t+at+.02);g.gain.exponentialRampToValueAtTime(.001,t+at+.8);
-    o.connect(g).connect(audio.destination);o.start(t+at);o.stop(t+at+.8);
-  });
+  note(523,t,.25,.22);note(392,t+.16,.5,.22);
+}
+function sound(){
+  if(!ready())return;
+  const t=audio.currentTime;
+  // rising harp-like run, then a soft major chord that rings out
+  [1047,1319,1568,1976,2093,2637].forEach((f,i)=>note(f,t+i*.08,.7,.18));
+  [1047,1319,1568].forEach(f=>note(f,t+.55,1.6,.11));
 }
 const day=t=>new Date(t).toLocaleDateString("en-GB");
 function notifyOthers(word){
@@ -157,7 +169,7 @@ function render(){
     const li=document.createElement("li"),t=document.createElement("span"),x=document.createElement("button"),s=d.data();
     t.textContent=(s.word||"(no word)")+" · "+new Date(s.at).toLocaleDateString();
     x.textContent="Delete";
-    x.onclick=()=>{if(confirm("Delete this streak?"))d.ref.delete().catch(fail)};
+    x.onclick=()=>{if(confirm("Delete this streak?")){deleteSound();d.ref.delete().catch(fail)}};
     li.append(t,x);return li}));
 }
 auth.onAuthStateChanged(u=>{
