@@ -222,7 +222,7 @@ function render(){
     const li=document.createElement("li"),t=document.createElement("span"),x=document.createElement("button"),s=d.data();
     t.textContent=(s.word||"(no word)")+" · "+new Date(s.at).toLocaleDateString();
     x.textContent="Delete";
-    x.onclick=()=>{if(confirm("Delete this streak?")){deleteSound();d.ref.delete().catch(fail)}};
+    x.onclick=()=>{if(confirm("Delete this streak?")){deleteSound();d.ref.delete().then(()=>say("Deleted ✓"),e=>say("Delete failed: "+e.code+" "+e.message))}};
     li.append(t,x);return li}));
 }
 auth.onAuthStateChanged(u=>{
