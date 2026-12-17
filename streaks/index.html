@@ -14,6 +14,13 @@ button{background:#3b1740;color:#fff;font-weight:600}
 ul{list-style:none;padding:0;text-align:left}
 li{background:#fff;border-radius:14px;padding:10px 14px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 li button{width:auto;margin:0;padding:4px 10px;font-size:14px}
+#top{display:flex;justify-content:center;align-items:center;gap:14px}
+#top #count{margin:16px 0}
+#todayBox{background:#fff;border-radius:18px;padding:10px 16px}
+#todayBox b{display:block;font-size:36px}
+h2{font-size:17px;margin:20px 0 0}
+#notify{width:auto;margin-top:24px;padding:6px 12px;font-size:13px;border-width:1px;background:transparent;color:#3b1740}
+#howto{font-size:14px}
 [hidden]{display:none}
 </style>
 </head>
@@ -27,12 +34,24 @@ li button{width:auto;margin:0;padding:4px 10px;font-size:14px}
 <button id="in">Sign in</button>
 </div>
 <div id="app" hidden>
+<div id="top">
 <div id="count">0</div>
+<div id="todayBox"><b id="today">0</b>today</div>
+</div>
 <input id="word" maxlength="80" placeholder="What did you both say?">
 <button id="add">We said it together!</button>
+<h2>Per day</h2>
+<ul id="days"></ul>
+<h2>All streaks</h2>
 <ul id="list"></ul>
 <input id="base" type="number" min="0" placeholder="Old count from WhatsApp">
 <button id="saveBase">Save old count</button>
+<button id="notify">🔔 Notifications</button>
+<div id="howto" hidden>
+<p>Open the <b>ntfy</b> app, tap +, paste this topic and subscribe:</p>
+<input id="topic" readonly>
+<button id="copy">Copy topic</button>
+</div>
 </div>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -52,10 +71,27 @@ const $=id=>document.getElementById(id);
 const say=t=>$("msg").textContent=t;
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore();
-let items=[],base=0,stops=[];
+let items=[],base=0,stops=[],topics={};
+// one private ntfy topic per phone, saved in Firestore so it is not in this public code
+const rand=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("");
+const me=localStorage.getItem("device")||rand();localStorage.setItem("device",me);
+let myTopic=localStorage.getItem("topic");
+const register=()=>db.doc("meta/base").set({topics:{[me]:myTopic}},{merge:true}).catch(fail);
+const day=t=>new Date(t).toLocaleDateString("en-GB");
+function notifyOthers(word){
+  Object.entries(topics).filter(([id])=>id!==me).forEach(([,topic])=>
+    fetch("https://ntfy.sh/",{method:"POST",body:JSON.stringify({topic,title:"Our Streaks 🔥",message:word?"New streak: "+word:"New streak!",click:location.href})})
+      .then(r=>{if(!r.ok)throw new Error("notification not sent ("+r.status+")")}).catch(fail));
+}
 const fail=e=>say("Something went wrong: "+e.message);
 function render(){
   $("count").textContent=base+items.length;
+  const perDay=new Map();
+  items.forEach(d=>{const k=day(d.data().at);perDay.set(k,(perDay.get(k)||0)+1)});
+  $("today").textContent=perDay.get(day(Date.now()))||0;
+  $("days").replaceChildren(...[...perDay].map(([k,n])=>{
+    const li=document.createElement("li"),t=document.createElement("span"),c=document.createElement("b");
+    t.textContent=k;c.textContent=n+" 🔥";li.append(t,c);return li}));
   $("list").replaceChildren(...items.map(d=>{
     const li=document.createElement("li"),t=document.createElement("span"),x=document.createElement("button"),s=d.data();
     t.textContent=(s.word||"(no word)")+" · "+new Date(s.at).toLocaleDateString();
@@ -70,18 +106,27 @@ auth.onAuthStateChanged(u=>{
   say("");
   stops=[
     db.collection("streaks").orderBy("at","desc").onSnapshot(q=>{items=q.docs;render()},fail),
-    db.doc("meta/base").onSnapshot(s=>{base=s.exists?s.data().count:0;render()},fail)
+    db.doc("meta/base").onSnapshot(s=>{
+      const d=s.data()||{};base=d.count||0;topics=d.topics||{};render();
+      if(myTopic&&!s.metadata.fromCache&&topics[me]!==myTopic)register();
+    },fail)
   ];
 });
 $("in").onclick=()=>auth.signInWithEmailAndPassword($("email").value.trim(),$("pass").value).catch(fail);
 $("add").onclick=()=>{
-  db.collection("streaks").add({word:$("word").value.trim(),at:Date.now()}).catch(fail);
+  const word=$("word").value.trim();
+  db.collection("streaks").add({word,at:Date.now()}).then(()=>notifyOthers(word)).catch(fail);
   $("word").value="";
 };
 $("saveBase").onclick=()=>{
   const n=parseInt($("base").value,10);
-  if(n>=0){db.doc("meta/base").set({count:n}).catch(fail);$("base").value=""}
+  if(n>=0){db.doc("meta/base").set({count:n},{merge:true}).catch(fail);$("base").value=""}
 };
+$("notify").onclick=()=>{
+  if(!myTopic){myTopic="streaks-"+rand();localStorage.setItem("topic",myTopic);register()}
+  $("topic").value=myTopic;$("howto").hidden=!$("howto").hidden;
+};
+$("copy").onclick=()=>navigator.clipboard.writeText(myTopic).then(()=>say("Copied!")).catch(fail);
 </script>
 </body>
 </html>
