@@ -201,8 +201,8 @@ function notifyOthers(word,message){
   const others=Object.entries(topics).filter(([id])=>id!==me);
   if(!others.length){say("No other phone registered yet (topics: "+Object.keys(topics).length+")");return}
   others.forEach(([,topic])=>
-    fetch("https://ntfy.sh/"+topic+"/publish?"+new URLSearchParams({title:"Our Streaks 🔥",message:message||(word?"New streak: "+word:"New streak!"),click:location.href}),{keepalive:true})
-      .then(r=>say(r.ok?"Notification sent to "+others.length+" phone(s)":"ntfy error "+r.status))
+    fetch("https://ntfy.sh/"+topic+"/publish?"+new URLSearchParams({title:"Our Streaks 🔥",message:message||(word?"New streak: "+word:"New streak!"),click:location.href}),{mode:"no-cors",keepalive:true})
+      .then(()=>say("Sent to topic ending ..."+topic.slice(-6)))
       .catch(e=>say("Saved, but the notification was not sent ("+e.message+")")));
 }
 const fail=e=>say("Something went wrong: "+e.message);
