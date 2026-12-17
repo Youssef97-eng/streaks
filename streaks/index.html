@@ -201,9 +201,13 @@ function notifyOthers(word,message){
   const others=Object.entries(topics).filter(([id])=>id!==me);
   if(!others.length){say("No other phone registered yet (topics: "+Object.keys(topics).length+")");return}
   const text=message||(word?"New streak: "+word:"New streak!");
-  // plain GET like opening the link in the browser (an image request avoids CORS/fetch problems in Safari)
+  // plain GET like opening the link in the browser (a hidden iframe loads it like a normal page visit)
   const sent=others.map(([,topic])=>{
-    new Image().src="https://ntfy.sh/"+topic+"/publish?"+new URLSearchParams({title:"Our Streaks",message:text});
+    const f=document.createElement("iframe");
+    f.style.cssText="position:absolute;width:0;height:0;border:0;visibility:hidden";
+    f.src="https://ntfy.sh/"+topic+"/publish?"+new URLSearchParams({title:"Our Streaks",message:text});
+    document.body.appendChild(f);
+    setTimeout(()=>f.remove(),8000);
     return "..."+topic.slice(-6);
   });
   say("Sent to "+sent.length+" topic(s): "+sent.join(", "));
