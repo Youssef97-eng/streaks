@@ -21,17 +21,22 @@ li button{width:auto;margin:0;padding:4px 10px;font-size:14px}
 h2{font-size:17px;margin:20px 0 0}
 #notify{width:auto;margin-top:24px;padding:6px 12px;font-size:13px;border-width:1px;background:transparent;color:#0f2a5c}
 #howto{font-size:14px}
-#row{font-weight:700;margin:0}
 #next{font-size:14px;margin:4px 0}
 #party{background:#0f2a5c;color:#fff;border-radius:14px;padding:12px;font-weight:700}
 .fx{position:fixed;top:-40px;pointer-events:none;animation:fall 2.5s linear forwards}
 @keyframes fall{to{transform:translateY(110vh)}}
-[hidden]{display:none}
+header{display:flex;justify-content:center;align-items:center;gap:10px}
+#pic{width:56px;height:56px;flex:none;border-radius:50%;border:2px solid #0f2a5c;background:#fff;display:grid;place-items:center;overflow:hidden;cursor:pointer}
+#photo{width:100%;height:100%;object-fit:cover}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
+<header>
 <h1>Our Streaks</h1>
+<label id="pic" title="Add our photo" hidden><span id="cam">📷</span><img id="photo" alt="Our photo" hidden><input id="file" type="file" accept="image/*" hidden></label>
+</header>
 <p id="msg" role="status"></p>
 <div id="login">
 <input id="email" type="email" placeholder="Email" autocomplete="username">
@@ -43,7 +48,6 @@ h2{font-size:17px;margin:20px 0 0}
 <div id="count">0</div>
 <div id="todayBox"><b id="today">0</b>today</div>
 </div>
-<p id="row"></p>
 <p id="next"></p>
 <p id="party" hidden></p>
 <input id="word" maxlength="80" placeholder="What did you both say?">
@@ -104,11 +108,6 @@ function render(){
   const perDay=new Map();
   items.forEach(d=>{const k=day(d.data().at);perDay.set(k,(perDay.get(k)||0)+1)});
   $("today").textContent=perDay.get(day(Date.now()))||0;
-  // days in a row: today may still be empty, so then start counting from yesterday
-  const d=new Date();d.setHours(12,0,0,0);
-  if(!perDay.has(day(d)))d.setDate(d.getDate()-1);
-  let row=0;while(perDay.has(day(d))){row++;d.setDate(d.getDate()-1)}
-  $("row").textContent="🔥 "+row+(row===1?" day":" days")+" in a row";
   const total=base+items.length;
   $("next").textContent=(50-total%50)+" to go until "+(total-total%50+50)+" 🎯";
   $("party").hidden=!(total&&total%50===0);
@@ -124,7 +123,8 @@ function render(){
     li.append(t,x);return li}));
 }
 auth.onAuthStateChanged(u=>{
-  $("login").hidden=!!u;$("app").hidden=!u;
+  $("login").hidden=!!u;$("app").hidden=!u;$("pic").hidden=!u;
+  if(!u){$("photo").removeAttribute("src");$("photo").hidden=true;$("cam").hidden=false}
   stops.forEach(f=>f());stops=[];
   if(!u)return;
   say("");
@@ -132,6 +132,8 @@ auth.onAuthStateChanged(u=>{
     db.collection("streaks").orderBy("at","desc").onSnapshot(q=>{items=q.docs;render()},fail),
     db.doc("meta/base").onSnapshot(s=>{
       const d=s.data()||{};base=d.count||0;topics=d.topics||{};render();
+      if(d.photo)$("photo").src=d.photo;
+      $("photo").hidden=!d.photo;$("cam").hidden=!!d.photo;
       if(myTopic&&!s.metadata.fromCache&&topics[me]!==myTopic)register();
     },fail)
   ];
@@ -152,6 +154,18 @@ $("notify").onclick=()=>{
   $("topic").value=myTopic;$("howto").hidden=!$("howto").hidden;
 };
 $("copy").onclick=()=>navigator.clipboard.writeText(myTopic).then(()=>say("Copied!")).catch(fail);
+// shrink the picked photo to a small square, so it fits inside the Firestore document
+$("file").onchange=async()=>{
+  const f=$("file").files[0];if(!f)return;
+  try{
+    const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
+    const c=document.createElement("canvas"),side=Math.min(img.width,img.height);c.width=c.height=240;
+    c.getContext("2d").drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,240,240);
+    URL.revokeObjectURL(img.src);
+    await db.doc("meta/base").set({photo:c.toDataURL("image/jpeg",.8)},{merge:true});
+  }catch(e){fail(e)}
+  $("file").value="";
+};
 // move "today" to the new day if the page stays open past midnight
 setInterval(render,60000);
 </script>
