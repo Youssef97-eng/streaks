@@ -72,21 +72,4 @@ auth.onAuthStateChanged(u=>{
   say("");
   stops=[
     db.collection("streaks").orderBy("at","desc").onSnapshot(q=>{items=q.docs;render()},fail),
-    db.doc("meta/base").onSnapshot(s=>{base=s.exists?s.data().count:0;render()},fail)
-  ];
-});
-$("in").onclick=()=>auth.signInWithEmailAndPassword($("email").value.trim(),$("pass").value).catch(fail);
-$("add").onclick=()=>{
-  const word=$("word").value.trim();
-  db.collection("streaks").add({word,at:Date.now()}).catch(fail);
-  $("wa").href="https://wa.me/?text="+encodeURIComponent("New streak 🔥 "+word+"\n"+location.href);
-  $("wa").hidden=false;
-  $("word").value="";
-};
-$("saveBase").onclick=()=>{
-  const n=parseInt($("base").value,10);
-  if(n>=0){db.doc("meta/base").set({count:n}).catch(fail);$("base").value=""}
-};
-</script>
-</body>
-</html>
+    db.doc("meta/base").onSnapshot(s=>{base=s.exists?s.data().count:0;render()},
