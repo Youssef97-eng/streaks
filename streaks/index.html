@@ -120,24 +120,21 @@ function celebrate(n){
     e.onanimationend=()=>e.remove();document.body.append(e);
   }
 }
-// plane "bing-bong" then a fire whoosh, generated here so there are no sound files
+// plane "bing-bong" then a sparkly "magical love" chime, generated here so there are no sound files
 let audio;
+function note(freq,start,length,volume){
+  const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;
+  g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(volume,start+.02);g.gain.exponentialRampToValueAtTime(.001,start+length);
+  o.connect(g).connect(audio.destination);o.start(start);o.stop(start+length);
+}
 function sound(){
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   audio=audio||new AC();audio.resume();
   const t=audio.currentTime;
-  [[880,0],[659,.35]].forEach(([freq,at])=>{
-    const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;
-    g.gain.setValueAtTime(0,t+at);g.gain.linearRampToValueAtTime(.3,t+at+.02);g.gain.exponentialRampToValueAtTime(.001,t+at+.8);
-    o.connect(g).connect(audio.destination);o.start(t+at);o.stop(t+at+.8);
-  });
-  const len=1.2,buf=audio.createBuffer(1,audio.sampleRate*len,audio.sampleRate),data=buf.getChannelData(0);
-  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
-  const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain(),s=t+.9;
-  src.buffer=buf;f.type="bandpass";f.Q.value=.8;
-  f.frequency.setValueAtTime(250,s);f.frequency.exponentialRampToValueAtTime(1800,s+.4);f.frequency.exponentialRampToValueAtTime(300,s+len);
-  g.gain.setValueAtTime(.001,s);g.gain.exponentialRampToValueAtTime(.6,s+.35);g.gain.exponentialRampToValueAtTime(.001,s+len);
-  src.connect(f).connect(g).connect(audio.destination);src.start(s);src.stop(s+len);
+  note(880,t,.8,.3);note(659,t+.35,.8,.3);
+  // rising harp-like run, then a soft major chord that rings out
+  [1047,1319,1568,1976,2093,2637].forEach((f,i)=>note(f,t+.95+i*.08,.7,.14));
+  [1047,1319,1568].forEach(f=>note(f,t+1.5,1.6,.09));
 }
 const day=t=>new Date(t).toLocaleDateString("en-GB");
 function notifyOthers(word){
